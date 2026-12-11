@@ -3,9 +3,9 @@
 All notable changes. Versions follow [Semantic Versioning](https://semver.org);
 upgrading is described in [docs/UPGRADING.md](docs/UPGRADING.md).
 
-## [0.4.1] — unreleased
+## [0.4.1] — 2026-12-11
 
-Release candidates: 0.4.1-rc.1, 0.4.1-rc.2, 0.4.1-rc.3 (2026-10-20), 0.4.1-rc.4, 0.4.1-rc.5, 0.4.1-rc.6 (2026-10-21), 0.4.1-rc.7, 0.4.1-rc.8 (2026-10-22), 0.4.1-rc.9, 0.4.1-rc.10 (2026-10-24), 0.4.1-rc.11 (2026-10-25), 0.4.1-rc.12 (2026-10-26), 0.4.1-rc.13 (2026-10-31), 0.4.1-rc.14 (2026-11-01), 0.4.1-rc.15 (2026-11-07), 0.4.1-rc.16 (2026-11-27), 0.4.1-rc.17, 0.4.1-rc.18 (2026-11-28), 0.4.1-rc.19, 0.4.1-rc.20, 0.4.1-rc.21, 0.4.1-rc.22 (2026-11-29), 0.4.1-rc.23, 0.4.1-rc.24, 0.4.1-rc.25, 0.4.1-rc.26 (2026-12-04), 0.4.1-rc.27 (2026-12-05), 0.4.1-rc.28 (2026-12-09), 0.4.1-rc.29, 0.4.1-rc.30, 0.4.1-rc.31, 0.4.1-rc.32 (2026-12-10).
+Release candidates: 0.4.1-rc.1, 0.4.1-rc.2, 0.4.1-rc.3 (2026-10-20), 0.4.1-rc.4, 0.4.1-rc.5, 0.4.1-rc.6 (2026-10-21), 0.4.1-rc.7, 0.4.1-rc.8 (2026-10-22), 0.4.1-rc.9, 0.4.1-rc.10 (2026-10-24), 0.4.1-rc.11 (2026-10-25), 0.4.1-rc.12 (2026-10-26), 0.4.1-rc.13 (2026-10-31), 0.4.1-rc.14 (2026-11-01), 0.4.1-rc.15 (2026-11-07), 0.4.1-rc.16 (2026-11-27), 0.4.1-rc.17, 0.4.1-rc.18 (2026-11-28), 0.4.1-rc.19, 0.4.1-rc.20, 0.4.1-rc.21, 0.4.1-rc.22 (2026-11-29), 0.4.1-rc.23, 0.4.1-rc.24, 0.4.1-rc.25, 0.4.1-rc.26 (2026-12-04), 0.4.1-rc.27 (2026-12-05), 0.4.1-rc.28 (2026-12-09), 0.4.1-rc.29, 0.4.1-rc.30, 0.4.1-rc.31, 0.4.1-rc.32 (2026-12-10), 0.4.1-rc.33 (2026-12-11).
 
 ### Household devices (sync)
 - **Keep the family's records on two devices at home** (Settings → Household
@@ -480,6 +480,22 @@ Release candidates: 0.4.1-rc.1, 0.4.1-rc.2, 0.4.1-rc.3 (2026-10-20), 0.4.1-rc.4,
   it by what it holds: export_cda.xml, which has no measurements, and the
   .zip itself are refused with words that say which file to pick. Data
   sources and previous imports sit collapsed at the bottom.
+- **The import page fits both screens**: the sources are tiles of one
+  size — a row of five on a computer, a row that scrolls sideways on a
+  phone — instead of a pill that wrapped into two or three uneven rows.
+  Each source's file goes in one wide area to tap (or, on a computer, to
+  drop the file on) that shows the chosen file and turns red when it is
+  the wrong one, instead of the browser's own "Choose File" control.
+- **On an iPhone, the Health app's export.xml can be picked again**: the
+  file picker showed it but a tap on it did nothing, because the page asked
+  for "XML files" and iOS greyed it out. Any file can now be chosen, and
+  the page says in words when it is the wrong one. On a phone, the steps
+  say how to open the .zip in the Files app.
+- **How an import ended is said once**: a notification and the import
+  page's panel. The red or green bar no longer stays across the top of
+  every page after an import, and a finished import — a failure from days
+  ago — no longer comes back each time the import page is opened. The bar
+  only shows an import still running, on the other pages.
 - **The better device wins for the same measurement**: when two devices
   report the same weighing or reading, the one higher in your device order
   (Sync → devices) replaces the other. Hand entries and documents are never
@@ -494,8 +510,7 @@ Release candidates: 0.4.1-rc.1, 0.4.1-rc.2, 0.4.1-rc.3 (2026-10-20), 0.4.1-rc.4,
   many measurements had already arrived from another source (stored once)
   and how many existing records gained the device they were missing.
 - The import page, its notifications and the progress banner follow the
-  account language throughout; the banner's link opens History (it pointed
-  at the retired Metrics page).
+  account language throughout.
 
 ### Security
 - A review of the whole code (2026-10-24) closed these:

@@ -1,0 +1,62 @@
+# Health Tracker — installation.
+#
+#   ./install.sh          first time: writes .env with fresh secrets, starts it
+#   ./update.sh           later: new version of the app, same data
+#
+# or by hand: `docker compose up -d --build`. Everything configurable is in
+# .env (see .env.example); this file should not need editing.
+# Full guide: docs/INSTALL.md · updates and rollback: docs/UPGRADING.md.
+
+name: health-tracker
+
+services:
+  app:
+    # A published image when HT_IMAGE is set (e.g. ghcr.io/…/health-tracker:0.2.0),
+    # otherwise built from this checkout.
+    image: ${HT_IMAGE:-health-tracker:local}
+    build:
+      context: .
+      args:
+        HT_VERSION: ${HT_VERSION:-local}
+    pull_policy: ${HT_PULL_POLICY:-missing}
+    restart: unless-stopped
+    # tini as PID 1: signals reach the server, so stopping or updating it is
+    # a clean shutdown rather than a kill.
+    init: true
+
+    env_file:
+      - .env
+    environment:
+      TZ: ${TZ:-Europe/Lisbon}
+
+    ports:
+      # 127.0.0.1 by default: reachable only from this machine, which is right
+      # behind a reverse proxy on the same host. Set HT_BIND=0.0.0.0 in .env to
+      # serve the LAN (a proxy on another machine, or plain-HTTP testing).
+      - "${HT_BIND:-127.0.0.1}:${HT_PORT:-3000}:3000"
+
+    volumes:
+      # All data: the database, uploaded documents, import uploads.
+      - ${HT_DATA:-data}:/data
+      # Encrypted backups (Settings → Backups). A separate mount so they can
+      # live on another disk or a NAS: set HT_BACKUPS to a host path.
+      - ${HT_BACKUPS:-backups}:/data/backups
+
+    # Reaches a local LLM server (LM Studio, Ollama…) running on the host.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+    # Measured: ~130 MB idle, ~0.5 GB while importing a 2-million-record
+    # Apple Health export. The SQLite file cache comes on top and is
+    # reclaimable. Raise if imports are ever killed.
+    mem_limit: ${HT_MEMORY:-1g}
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  data:
+  backups:
