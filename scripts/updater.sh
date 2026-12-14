@@ -175,7 +175,7 @@ publish_agent() {
 # git history to read them from: the CHANGELOG.md the release puts in the
 # public installer repository (docs/DISTRIBUTION.md, "Releases").
 # HT_CHANGELOG_URL in .env points elsewhere; an empty value turns it off.
-DEFAULT_CHANGELOG_URL=https://raw.githubusercontent.com/novasentinel-software/health-tracker-install/main/CHANGELOG.md
+DEFAULT_CHANGELOG_URL=https://raw.githubusercontent.com/novasentinel-software/healthtracker/main/CHANGELOG.md
 changelog_url() {
   if [ -f .env ] && grep -qE '^HT_CHANGELOG_URL=' .env; then env_value HT_CHANGELOG_URL
   else echo "$DEFAULT_CHANGELOG_URL"
@@ -245,7 +245,8 @@ job() { # phase outcome [error] [finishedAt]
 # What went wrong, as a code Settings explains in the reader's language.
 failure_reason() {
   local log=$1
-  if grep -q 'an update needs' "$log"; then echo no_space
+  if grep -q 'image signature:' "$log"; then echo unverified
+  elif grep -q 'an update needs' "$log"; then echo no_space
   elif grep -q 'local changes' "$log"; then echo local_changes
   elif grep -q 'could not fast-forward' "$log"; then echo diverged
   elif grep -q 'did not start' "$log"; then echo did_not_start

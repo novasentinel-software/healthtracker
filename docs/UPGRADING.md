@@ -26,6 +26,8 @@ that click.
 2. Writes a **full encrypted backup** — database and documents — like
    *Back up now* (`/data/backups`). If it fails, nothing else happens.
 3. Builds or downloads the new version while the current one keeps running.
+   A downloaded image must carry a valid signature from the release
+   workflow, or nothing is installed ("Image signatures" below).
 4. Replaces the container; the new version migrates the database with its
    own safety copy first (below).
 5. Waits for the new version to answer. **If it does not start, the
@@ -61,6 +63,37 @@ above. After a good update, `update.sh` copies the installation's own files
 (`install.sh`, `update.sh`, `compose.yaml`, `.env.example`,
 `scripts/updater.sh`, `CHANGELOG.md`) out of the new image — never `.env`,
 never data, and never in a source checkout.
+
+### Image signatures
+
+On a published image, `update.sh` checks the new image's **signature** after
+downloading it and before it replaces the running one (2026-12-12). Every
+release is signed by the release workflow with Sigstore's cosign, keyless
+(docs/DISTRIBUTION.md, "Image signatures"); the check accepts only a
+signature made by `novasentinel-software/health-tracker`'s `release.yml`
+for that version's own tag (`v0.4.3` for `:0.4.3`; any release tag for
+`:latest`). It checks the digest this computer just downloaded — the image
+that would run — so an image pushed to the registry by anyone else, or
+another version relabelled with this tag, is never installed.
+
+If the signature is missing or wrong, **nothing changes**: the running
+version stays, `.env` stays, the downloaded image is removed (for `:latest`,
+the tag is put back on the running image so no later restart picks it up),
+and Settings says the new version has no valid signature. That is either a
+tampered image or a release that failed to sign: wait for a fixed release,
+or tell the maintainer.
+
+cosign runs from its own image, pinned by digest, in a container with no
+privileges and a read-only filesystem — nothing is installed on the
+computer. It needs the network: the registry, and Sigstore's public trust
+root. While the GHCR package is private (until 0.5.0) it uses a copy of this
+computer's registry login, in a temporary file only it reads, removed
+afterwards.
+
+`HT_VERIFY_IMAGE=off` in `.env` skips the check, with a warning in the log.
+Only for an image you built and published yourself; never to get past a
+failed check on an official release. Releases before 0.4.2 were not signed:
+going back to one by hand (`./update.sh --to 0.4.1`) needs that setting.
 
 **Updated from outside the app.** Where the installation gets new versions
 another way — an image built on another computer and sent to this one, as

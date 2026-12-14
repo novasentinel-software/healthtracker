@@ -159,6 +159,84 @@ refresh_installer_files() {
   rm -rf "$tmp"
   say "Installation files updated from the new version."
 }
+# ─── Signature of a published image ────────────────────────────────────────
+# Every published image is signed by the release workflow with cosign,
+# keyless (docs/DISTRIBUTION.md, "Image signatures"). Before the new image
+# replaces the running one, its signature must say it was built by that
+# workflow, in that repository, for that version's tag — so an image pushed
+# to the registry by anyone else, or another version under this tag, is
+# never installed.
+#
+# cosign runs from its own image, pinned by digest, in a container with no
+# privileges and a read-only filesystem: nothing is installed on the
+# machine. It needs the network (the registry, and Sigstore's trust root).
+# HT_VERIFY_IMAGE=off in .env skips the check — only for an image you built
+# and published yourself.
+COSIGN_IMAGE=ghcr.io/sigstore/cosign/cosign@sha256:7d08ec40d6f6fd9ced81a498c367ee6d4dd90d73218f58a791f78661bdbef769 # v3.1.6
+SIGNER_WORKFLOW=https://github.com/novasentinel-software/health-tracker/.github/workflows/release.yml
+SIGNER_ISSUER=https://token.actions.githubusercontent.com
+
+# A copy of this machine's login to the registry, for cosign to read a
+# private image's signature (the GHCR package is private until 0.5.0). Prints
+# a folder holding only that login, or nothing when there is none — a public
+# image needs none. From config.json itself, or Docker's credential helper.
+registry_login_dir() {
+  local reg=$1 cfg json helper auth="" out user secret dir
+  cfg="${DOCKER_CONFIG:-$HOME/.docker}/config.json"
+  [ -f "$cfg" ] || return 0
+  json=$(tr -d ' \n\r\t' < "$cfg")
+  auth=$(printf '%s' "$json" | sed -n "s/.*\"$reg\":{\"auth\":\"\([^\"]*\)\".*/\1/p" | head -1)
+  if [ -z "$auth" ]; then
+    helper=$(printf '%s' "$json" | sed -n "s/.*\"credHelpers\":{[^}]*\"$reg\":\"\([^\"]*\)\".*/\1/p")
+    [ -n "$helper" ] || helper=$(printf '%s' "$json" | sed -n 's/.*"credsStore":"\([^"]*\)".*/\1/p')
+    [ -n "$helper" ] && command -v "docker-credential-$helper" >/dev/null 2>&1 || return 0
+    out=$(printf '%s' "$reg" | "docker-credential-$helper" get 2>/dev/null | tr -d ' \n\r\t') || return 0
+    user=$(printf '%s' "$out" | sed -n 's/.*"Username":"\([^"]*\)".*/\1/p')
+    secret=$(printf '%s' "$out" | sed -n 's/.*"Secret":"\([^"]*\)".*/\1/p')
+    [ -n "$user" ] && [ -n "$secret" ] || return 0
+    auth=$(printf '%s:%s' "$user" "$secret" | base64 | tr -d '\n')
+  fi
+  [ -n "$auth" ] || return 0
+  dir=$(mktemp -d)
+  ( umask 077; printf '{"auths":{"%s":{"auth":"%s"}}}\n' "$reg" "$auth" > "$dir/config.json" )
+  echo "$dir"
+}
+
+# verify_image <image:tag>, after it was pulled: checks the digest this
+# machine now holds under that tag — the image that would run — not
+# whatever the registry says later.
+verify_image() {
+  local ref=$1 repo tag="" digest reg login rc=0 identity mount=()
+  repo=$(image_repo "$ref")
+  case "${ref##*/}" in *:*) tag=${ref##*:} ;; esac
+  digest=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$ref" 2>/dev/null \
+    | grep -F "$repo@sha256:" | head -1 | sed 's/.*@//')
+  [ -n "$digest" ] || { echo "image signature: cannot tell which image $ref is (no registry digest)" >&2; return 1; }
+  # A version's own tag: the signature must come from that tag's run.
+  # "latest" (or any other name): from any release tag.
+  case "$tag" in
+    [0-9]*.[0-9]*.[0-9]*) identity=(--certificate-identity "$SIGNER_WORKFLOW@refs/tags/v$tag") ;;
+    *) identity=(--certificate-identity-regexp "^$(printf '%s' "$SIGNER_WORKFLOW" | sed 's/[.]/\\./g')@refs/tags/v[0-9]") ;;
+  esac
+  # A login is looked up only for a registry named by its host (ghcr.io…).
+  reg=${repo%%/*}
+  login=""
+  case "$reg" in *.*|*:*|localhost) [ "$reg" = "$repo" ] || login=$(registry_login_dir "$reg") ;; esac
+  [ -z "$login" ] || mount=(-v "$login:/login:ro" -e DOCKER_CONFIG=/login)
+  say "Checking the signature of $repo@$digest"
+  docker run --rm --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
+    -u "$(id -u):$(id -g)" -e HOME=/tmp \
+    ${mount[@]+"${mount[@]}"} \
+    "$COSIGN_IMAGE" verify "${identity[@]}" --certificate-oidc-issuer "$SIGNER_ISSUER" \
+    "$repo@$digest" > /dev/null || rc=$?
+  [ -z "$login" ] || rm -rf "$login"
+  if [ "$rc" != 0 ]; then
+    echo "image signature: $repo@$digest is not signed by the Health Tracker release workflow" >&2
+    return 1
+  fi
+  say "Signature valid: built by the release workflow${tag:+ ($tag)}."
+}
+
 prev_ref=$(image_ref)
 prev_env_image=$(env_value HT_IMAGE)
 keep_ref="$(image_repo "$prev_ref"):pre-update"
@@ -244,6 +322,18 @@ if [ -n "$prev_env_image" ]; then
   event download
   say "Pulling $(env_value HT_IMAGE)"
   docker compose pull
+  event verify_signature
+  if [ "$(env_value HT_VERIFY_IMAGE)" = off ]; then
+    say "HT_VERIFY_IMAGE=off: installing $(env_value HT_IMAGE) WITHOUT checking its signature."
+  elif ! verify_image "$(env_value HT_IMAGE)"; then
+    # The tag now names the image that failed (always so for "latest"): put
+    # the running image back under it, so no later `docker compose up` can
+    # start the unverified one, and drop it.
+    new_ref=$(env_value HT_IMAGE)
+    if [ "$new_ref" != "$prev_ref" ]; then docker image rm "$new_ref" >/dev/null 2>&1 || true; fi
+    if [ "$have_prev" = 1 ]; then docker tag "$keep_ref" "$prev_ref"; fi
+    die "the new image's signature is not valid, so nothing was installed (docs/UPGRADING.md, \"Image signatures\")."
+  fi
 else
   [ -d .git ] || die "this copy is not a git checkout; set HT_IMAGE in .env to use published images."
   git diff --quiet && git diff --cached --quiet || die "this checkout has local changes; commit or stash them first."

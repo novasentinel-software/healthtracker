@@ -3,6 +3,71 @@
 All notable changes. Versions follow [Semantic Versioning](https://semver.org);
 upgrading is described in [docs/UPGRADING.md](docs/UPGRADING.md).
 
+## [0.4.2] — 2026-12-14
+
+### Security
+- **Hono 4.13.24 and Next.js 16.5.1.** Hono's router could skip middleware
+  registered for every path on some paths (GHSA-h7mg-cq63-vhpq) — the way
+  the app's sign-in check is attached — and Next.js fixes several cache
+  and image-optimisation advisories. `npm audit` reports none left.
+- **Every published image is signed, and installations check it before
+  installing.** The release workflow signs each image with Sigstore's
+  cosign; an update (from Settings or `./update.sh`) installs a downloaded
+  image only if its signature was made by the release workflow for that
+  version, and otherwise changes nothing and says why. Details:
+  docs/UPGRADING.md, "Image signatures". Starts with the update *from*
+  0.4.2: the update to 0.4.2 still runs 0.4.1's scripts.
+
+### Licence
+- **A licence key is personal.** It carries the buyer's email beside the
+  name, and Settings shows both with a line saying the licence may not be
+  shared. Neither appears on exports or PDFs, which go to doctors.
+- **A key can be revoked.** A revoked key counts as no key: the rest of the
+  trial, then read-only — never in the way of a person's own data — and
+  entering one is refused.
+- **The Terms of Use have a section on the licence** (7, "The licence"):
+  one installation, one household, personal, not to be shared, transferred,
+  resold or published. Every account is asked to accept the Terms again
+  after the update.
+- **About Health Tracker** — from the sign-in screen and the foot of
+  Settings: the version, who makes the app (Novasentinel Software,
+  info@novasentinel.pt), the copyright, the licence in short, and the notices
+  of the open-source software it is built with. The Terms and the Privacy
+  Policy now say who makes the app, and that it receives none of your data.
+
+### Fixes
+- **Deleting a patient no longer freezes the app.** A patient with years of
+  Apple Health readings has millions of them, and deleting them all at once
+  left the app unresponsive for minutes, for everyone in the house. They
+  now go in small batches, and the app keeps answering in between.
+- **Leaving the import page and coming back no longer cuts the upload.**
+  The History's "Import" button reloaded the page, and the browser aborted
+  the file being sent ("Falha no upload: aborted"). The app's links no
+  longer reload the page, and while a file is still being sent, reloading
+  or closing the tab asks first.
+- **A tetanus booster given off the usual ages is no longer shown overdue.**
+  The next tetanus and diphtheria (Td) dose is now counted from the last
+  one and the age it was given at, as the DGS's Livro Azul sets out
+  (cap. "Tétano", Quadro n.º 6): 15 years later for a dose at 10–17, 20
+  years for 18–44, at 65 for 45–55, and 10 years from 56. Before, a dose at
+  20 made the app ask for the 25-year one — overdue for years — while the
+  SNS 24 record put the next dose 20 years later.
+- **Coming of age names the person.** The card showed "{patient}" where the
+  name went after its first mention, and the question on accepting a record
+  did the same; its field is now the app's own, as tall as the button
+  beside it.
+- **Your own record is no longer offered to hand over at 18.** Tick "This
+  record is about me" on the profile — or "This is my own record" on the
+  card — and the coming-of-age card goes away; a record received at 18 is
+  marked so on its own.
+- **History: the active patient's badge lines up with the buttons beside
+  it**, at the same height.
+- **Every page uses the same width.** Settings, Import health data and the
+  dose calculator kept a narrow column of their own on a wide screen; they
+  now fill the page like the rest, and Settings lays its cards out side by
+  side. The report, visit preparation and emergency card stay page-width,
+  since they are made to be printed.
+
 ## [0.4.1] — 2026-12-11
 
 Release candidates: 0.4.1-rc.1, 0.4.1-rc.2, 0.4.1-rc.3 (2026-10-20), 0.4.1-rc.4, 0.4.1-rc.5, 0.4.1-rc.6 (2026-10-21), 0.4.1-rc.7, 0.4.1-rc.8 (2026-10-22), 0.4.1-rc.9, 0.4.1-rc.10 (2026-10-24), 0.4.1-rc.11 (2026-10-25), 0.4.1-rc.12 (2026-10-26), 0.4.1-rc.13 (2026-10-31), 0.4.1-rc.14 (2026-11-01), 0.4.1-rc.15 (2026-11-07), 0.4.1-rc.16 (2026-11-27), 0.4.1-rc.17, 0.4.1-rc.18 (2026-11-28), 0.4.1-rc.19, 0.4.1-rc.20, 0.4.1-rc.21, 0.4.1-rc.22 (2026-11-29), 0.4.1-rc.23, 0.4.1-rc.24, 0.4.1-rc.25, 0.4.1-rc.26 (2026-12-04), 0.4.1-rc.27 (2026-12-05), 0.4.1-rc.28 (2026-12-09), 0.4.1-rc.29, 0.4.1-rc.30, 0.4.1-rc.31, 0.4.1-rc.32 (2026-12-10), 0.4.1-rc.33 (2026-12-11).

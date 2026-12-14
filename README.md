@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="#install"><img alt="Version 0.4.1" src="https://img.shields.io/badge/version-0.4.1-e53935?style=flat-square"></a>
+  <a href="#install"><img alt="Version 0.4.2" src="https://img.shields.io/badge/version-0.4.2-e53935?style=flat-square"></a>
   <img alt="Runs on macOS and Linux with Docker" src="https://img.shields.io/badge/runs%20on-macOS%20%C2%B7%20Linux-1f1f1f?style=flat-square">
   <img alt="Apple Silicon, Raspberry Pi 5, Intel and AMD" src="https://img.shields.io/badge/arm64%20%C2%B7%20amd64-1f1f1f?style=flat-square">
   <img alt="English and European Portuguese" src="https://img.shields.io/badge/languages-English%20%C2%B7%20Portugu%C3%AAs-1f1f1f?style=flat-square">
@@ -165,7 +165,9 @@ installs only when you confirm. It makes a full backup first, and if the new
 version does not start, the previous one comes back by itself with your data
 as it was. Without the update service: `./update.sh` in this folder.
 
-See [upgrading](docs/UPGRADING.md) and the [changelog](CHANGELOG.md).
+Each release image is signed, and the updater refuses one that was not built
+by the official release workflow. See [upgrading](docs/UPGRADING.md) and the
+[changelog](CHANGELOG.md).
 
 ## Licence
 
@@ -222,6 +224,6 @@ Contacto: **info@novasentinel.pt**.
 
 <p align="center">
   <img src="assets/logo.svg" alt="" width="40"><br>
-  <sub>Version 0.4.1 · © Novasentinel Software · All rights reserved · Todos os direitos reservados</sub><br>
+  <sub>Version 0.4.2 · © Novasentinel Software · All rights reserved · Todos os direitos reservados</sub><br>
   <sub>The screenshots show an invented family; no real person's data.</sub>
 </p>
