@@ -104,11 +104,35 @@ newer() {
   [ "$ka" != "$kb" ] && [ "$(printf '%s\n%s\n' "$ka" "$kb" | LC_ALL=C sort | tail -1)" = "$ka" ]
 }
 
+# This machine's `docker login` for a registry, as base64 user:secret (the
+# form config.json keeps it in), or nothing. From config.json itself or
+# Docker's credential helper — the same login `docker compose pull` and
+# update.sh's signature check use. Never kept in .env: the app reads .env.
+registry_auth() {
+  local reg=$1 cfg json helper auth="" out user secret
+  cfg="${DOCKER_CONFIG:-$HOME/.docker}/config.json"
+  [ -f "$cfg" ] || return 0
+  json=$(tr -d ' \n\r\t' < "$cfg")
+  auth=$(printf '%s' "$json" | sed -n "s/.*\"$reg\":{\"auth\":\"\([^\"]*\)\".*/\1/p" | head -1)
+  if [ -z "$auth" ]; then
+    helper=$(printf '%s' "$json" | sed -n "s/.*\"credHelpers\":{[^}]*\"$reg\":\"\([^\"]*\)\".*/\1/p")
+    [ -n "$helper" ] || helper=$(printf '%s' "$json" | sed -n 's/.*"credsStore":"\([^"]*\)".*/\1/p')
+    [ -n "$helper" ] && command -v "docker-credential-$helper" >/dev/null 2>&1 || return 0
+    out=$(printf '%s' "$reg" | "docker-credential-$helper" get 2>/dev/null | tr -d ' \n\r\t') || return 0
+    user=$(printf '%s' "$out" | sed -n 's/.*"Username":"\([^"]*\)".*/\1/p')
+    secret=$(printf '%s' "$out" | sed -n 's/.*"Secret":"\([^"]*\)".*/\1/p')
+    [ -n "$user" ] && [ -n "$secret" ] || return 0
+    auth=$(printf '%s:%s' "$user" "$secret" | base64 | tr -d '\n')
+  fi
+  printf '%s' "$auth"
+}
+
 # Release tags of a published image, from its registry (Docker Hub, GHCR or
-# any other speaking the registry API; anonymous pull access, as `docker
-# pull` of a public image has).
+# any other speaking the registry API). Anonymous first, as `docker pull` of
+# a public image; then, if that is refused, with this machine's `docker
+# login` — a private package, such as GHCR's until 0.5.0.
 registry_versions() {
-  local image=$1 name reg path url hdr body status auth realm service scope token
+  local image=$1 name reg path url hdr body status auth realm service scope token login
   name=${image%%@*}
   case "${name##*/}" in *:*) name=${name%:*} ;; esac
   reg=${name%%/*}
@@ -133,6 +157,19 @@ registry_versions() {
     fi
     if [ -n "$token" ]; then
       status=$(curl -sS --max-time 30 -H "Authorization: Bearer $token" -o "$body" -w '%{http_code}' "$url" 2>/dev/null) || status=000
+    fi
+    if [ "$status" != 200 ] && [ -n "$realm" ] && [ "$reg" != registry-1.docker.io ]; then
+      login=$(registry_auth "$reg")
+      if [ -n "$login" ]; then
+        # The login goes in a header, never on the command line (ps shows it).
+        token=$(printf 'header = "Authorization: Basic %s"\n' "$login" \
+          | curl -sS --max-time 30 -K - -G "$realm" --data-urlencode "service=$service" --data-urlencode "scope=$scope" 2>/dev/null \
+          | tr -d ' \n\r' | sed -n 's/.*"token":"\([^"]*\)".*/\1/p' || true)
+        if [ -n "$token" ]; then
+          status=$(printf 'header = "Authorization: Bearer %s"\n' "$token" \
+            | curl -sS --max-time 30 -K - -o "$body" -w '%{http_code}' "$url" 2>/dev/null) || status=000
+        fi
+      fi
     fi
   fi
   if [ "$status" != 200 ]; then rm -f "$hdr" "$body"; return 1; fi

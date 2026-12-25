@@ -3,6 +3,129 @@
 All notable changes. Versions follow [Semantic Versioning](https://semver.org);
 upgrading is described in [docs/UPGRADING.md](docs/UPGRADING.md).
 
+## [0.4.3] — 2026-12-25
+
+### Changes
+- **You choose the AI when setting up, or none.** Your own server, an online
+  provider with your key, Apple's model (on the iPhone, or on a Mac with
+  macOS 27: `./install.sh --apple-ai on`), or no AI. Nothing is chosen
+  beforehand and nothing is sent to any model until you answer. Settings
+  changes it later in any direction; without AI, what needs it is hidden and
+  documents are filled in by hand. Existing installations are not asked and
+  stay as they are.
+- **Three ways to install, and changing between them.** `install.sh` offers
+  this computer only, this computer with the iPhone app, or HTTPS through a
+  reverse proxy. `./install.sh --change-mode` switches later with the same
+  data. In the iPhone mode the home network reaches the encrypted sync and
+  nothing else.
+- **An iPhone used on its own can join a computer later** and bring its
+  records, when the computer has no patients yet.
+- **The pairing code is also shown as a QR code**, with this computer's
+  address already filled in.
+- **An iPhone app** (`apps/ios`; not published yet). It works on its own,
+  with everything encrypted on the phone and no account, or joins the
+  family's installation with a code and syncs both ways. It has the five
+  sections of the web app: doses and reminders, history and documents (read
+  with the camera and Apple's on-device model, without a network), charts,
+  Apple Health, the clinical profile and the emergency card, vaccines,
+  growth, cycle, asthma, visit preparation, PDF reports, encrypted backups,
+  widgets, Siri and Shortcuts, Face ID. In a household it also sends the
+  computer Apple Health's steps, heart rate and sleep, reading by reading:
+  with the app, the Apple Health Shortcut is no longer needed. Its screens
+  are the web app's own, as a phone's browser shows them, and always dark.
+- **Apple Health: choose the zip the iPhone makes, as it is.** The person
+  had to open it and pick `export.xml` out of a folder that also holds
+  `export_cda.xml`. The app now finds the export inside the zip — whatever
+  the iPhone's language named it — and reads it without unpacking it to the
+  disk. The upload is a fraction of the size, too. The `export.xml` on its
+  own still works, and a zip that is damaged, incomplete or something else
+  is refused with words that say what to do.
+- **No consent to processing health data, and a privacy notice that says
+  why.** Signing up asked for explicit consent (GDPR art. 9) as if someone
+  processed the data, but Novasentinel receives nothing: the app runs on the
+  family's own equipment, with no telemetry, and the licence is checked
+  offline. Accepting the Terms of Use is now the only box; "Privacy" (no
+  longer a "Privacy Policy" to accept) explains that the data stays home,
+  lists the only ways anything leaves the installation, and that a family's
+  own use is outside the GDPR. Every account is asked once to accept the
+  updated terms.
+
+### Fixes
+- **The key of one AI provider is no longer sent to another server** when
+  only the address was changed.
+- **A limit printed alone ("< 190") is no longer read as both ends of the
+  range.** A smaller model gave 190 as the lowest and the highest, so every
+  other value was marked. The sign in the document now says which end it is;
+  when it does not say, no range is kept.
+- **A reminder is no longer lost to a network that dropped for a minute.**
+  Each dose is announced once, and a phone's notification service that did
+  not answer just then was never tried again: nobody was told of that dose.
+  It is now tried again for up to six hours, and only while the dose has
+  not been logged. The same goes for low stock, vaccines and screenings,
+  and the monthly summary.
+- **Backups that stop working are no longer silent.** A full disk or an
+  unplugged drive left one line in the server's log. Administrators now see
+  it on every page, with the reason and the date of the last backup, and
+  after three failed hourly attempts get a notification.
+- **Every error is explained in the reader's language.** About thirty of
+  the server's errors had no translation: an English reader got a generic
+  message where a Portuguese one read the reason.
+- **An Apple Health file cut short is no longer called a finished import.**
+  A copy that stopped half-way read well up to the cut, and the readings
+  after it were missing with nothing to say so. The import now ends by
+  saying the file is incomplete, keeps what it held, and importing the whole
+  file adds the rest.
+- **Importing from Apple Health writes far less to the disk.** A large
+  `export.xml` wrote over 20 times what it kept, wearing the SSD for
+  nothing. A 2.1-million-reading import now writes 13 GB instead of 34, and
+  takes about 40% less time.
+- **"Back" on the Terms and Privacy pages works in Safari.** Opened from
+  the sign-up form in a tab of its own, the button did nothing in Safari or
+  in the app added to the Dock or Home Screen. It now always leaves the
+  page: back to where it came from, or to the app.
+- **Checking for updates works with a private image.** The updater asked
+  the registry for the list of versions without signing in, so with the
+  image still private (until 0.5.0) Settings could never find one. When the
+  registry refuses, it now signs in with the computer's `docker login`, as
+  the download itself already did.
+- **An update no longer fails on an installation with services of its own.**
+  It downloaded every image in the compose file, so a service added beside
+  the app with a locally built image (a firewall, say) stopped it at "pull
+  access denied"; it now downloads only the app's.
+- **A new installation gets the version it was published with.** The
+  installer package for 0.4.2 kept 0.4.1's `release.env` (a copy compared
+  files by size and time, and the two were alike), so installing from it
+  installed 0.4.1, to be updated straight away.
+- **The update page no longer waits forever after an update that brings new
+  terms.** It reloads once the new version answers, but a version with new
+  Terms of Use refused it everything until they were accepted, so the page
+  stayed on "restarting" although the update had succeeded. The update's
+  status is now readable before accepting (administrators only), and the
+  page also reloads when the new version asks for sign-in or the terms. The
+  update from 0.4.2 benefits too: it is the new version that answers.
+- **The installation guide pointed at the private source repository.**
+  `docs/INSTALL.md`, which ships with the installer, said to clone
+  `health-tracker`, which nobody outside can; it is `healthtracker`.
+
+### Security
+- **The first installation checks the image's signature, as every update
+  does.** `install.sh` started whatever the registry served under the
+  release's tag; it now verifies the cosign signature of the release
+  workflow first, and starts nothing (and keeps no image) when it is missing
+  or wrong. `HT_VERIFY_IMAGE=off` skips it, for an image built by hand.
+
+### Installation
+- **An update checks the disk before downloading** (2 GB free on Docker's
+  disk), as it already did before building: a download on a nearly full
+  disk could stop half-way or leave the new version without room for the
+  database's safety copy.
+- **Updates also refresh the guides and `release.env`** of an installation
+  from the installer package, which kept the ones it was first installed
+  with.
+- **A release battery** (`release-test/`, docs/DISTRIBUTION.md): a new
+  installation and an update from the previous release, the way a customer
+  makes them, run before every release.
+
 ## [0.4.2] — 2026-12-14
 
 ### Security

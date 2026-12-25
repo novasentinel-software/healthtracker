@@ -59,9 +59,13 @@ docker_free_gb() {
 # running app shares that disk. Old build cache is the usual culprit and is
 # safe to drop — it only makes the next build slower. Volumes (the data) are
 # never touched.
-NEED_GB=6
-ensure_build_space() {
-  local free
+# A download needs far less: the new image (~0.6 GB) beside the running one,
+# and room for the database's safety copy when the new version migrates.
+# Without this check a pull on a nearly full disk failed half-way, or left
+# the new version unable to write its safety copy.
+NEED_GB=6 NEED_GB_PULL=2
+ensure_build_space() { # [GB needed]
+  local free NEED_GB=${1:-$NEED_GB}
   free=$(docker_free_gb)
   [ -n "$free" ] || return 0   # cannot tell; carry on as before
   if [ "$free" -lt "$NEED_GB" ]; then
@@ -133,14 +137,13 @@ image_ref() {
   [ -n "$i" ] || i=$(env_value HT_IMAGE)
   echo "${i:-health-tracker:local}"
 }
-image_repo() { local r=${1%%@*}; case "${r##*/}" in *:*) r=${r%:*} ;; esac; echo "$r"; }
 
 # An installation that runs a published image has no checkout to pull: its
 # own files (this script, the updater, compose.yaml…) come out of the image
 # they belong to, /app/installer (Dockerfile), once that image has proved it
 # starts. Never .env, never data. Not in a source checkout (a Dockerfile
 # here), whose files are its own.
-INSTALLER_FILES="install.sh update.sh compose.yaml .env.example CHANGELOG.md scripts/updater.sh"
+INSTALLER_FILES="install.sh update.sh compose.yaml .env.example CHANGELOG.md scripts/updater.sh docs/INSTALL.md docs/UPGRADING.md"
 refresh_installer_files() {
   local image=$1 tmp f
   [ ! -f Dockerfile ] || return 0
@@ -156,9 +159,19 @@ refresh_installer_files() {
     cp "$tmp/$f" "$f.new" && mv "$f.new" "$f"
   done
   chmod +x install.sh update.sh scripts/updater.sh 2>/dev/null || true
+  # release.env names the image a new .env would run (install.sh): the
+  # version now installed, not the one first downloaded.
+  if [ -f release.env ]; then
+    ( umask 022; printf 'HT_IMAGE=%s\n' "$image" > release.env.new ) && mv release.env.new release.env
+  fi
   rm -rf "$tmp"
   say "Installation files updated from the new version."
 }
+# >>> image signature — the same block in install.sh and update.sh >>>
+# (src/backend/__tests__/installerPackage.test.ts keeps the two identical:
+# a shared file would not reach installations whose older update.sh
+# refreshes only the files it knows.)
+image_repo() { local r=${1%%@*}; case "${r##*/}" in *:*) r=${r%:*} ;; esac; echo "$r"; }
 # ─── Signature of a published image ────────────────────────────────────────
 # Every published image is signed by the release workflow with cosign,
 # keyless (docs/DISTRIBUTION.md, "Image signatures"). Before the new image
@@ -236,6 +249,7 @@ verify_image() {
   fi
   say "Signature valid: built by the release workflow${tag:+ ($tag)}."
 }
+# <<< image signature <<<
 
 prev_ref=$(image_ref)
 prev_env_image=$(env_value HT_IMAGE)
@@ -319,9 +333,12 @@ if [ -n "$prev_env_image" ]; then
     case "$prev_env_image" in *@*) die "HT_IMAGE is pinned by digest; edit it in .env to choose a version." ;; esac
     set_env_image "$(image_repo "$prev_env_image"):${TARGET#v}"
   fi
+  ensure_build_space "$NEED_GB_PULL"
   event download
   say "Pulling $(env_value HT_IMAGE)"
-  docker compose pull
+  # Only the app: an installation may add services of its own whose images
+  # are local (a firewall beside it, say), which no registry has.
+  docker compose pull app
   event verify_signature
   if [ "$(env_value HT_VERIFY_IMAGE)" = off ]; then
     say "HT_VERIFY_IMAGE=off: installing $(env_value HT_IMAGE) WITHOUT checking its signature."

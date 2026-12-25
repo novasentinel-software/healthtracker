@@ -56,7 +56,9 @@ Without it, Settings shows the version and says to use `./update.sh`.
 
 **Published images.** An installation made from the installer package
 (docs/DISTRIBUTION.md, "Releasing") runs `HT_IMAGE` from the registry and
-has no git checkout. The updater lists the image's tags, reads the notes
+has no git checkout. The updater lists the image's tags (anonymously; if the
+registry refuses, with this computer's `docker login` — how a private
+package, such as GHCR's until 0.5.0, is read), reads the notes
 from the installer repository's `CHANGELOG.md` (`HT_CHANGELOG_URL` in
 `.env` to point elsewhere, empty to go without), and installs exactly as
 above. After a good update, `update.sh` copies the installation's own files
@@ -67,7 +69,9 @@ never data, and never in a source checkout.
 ### Image signatures
 
 On a published image, `update.sh` checks the new image's **signature** after
-downloading it and before it replaces the running one (2026-12-12). Every
+downloading it and before it replaces the running one (2026-12-12), and
+`install.sh` checks the first one the same way before starting it
+(2026-12-15). Every
 release is signed by the release workflow with Sigstore's cosign, keyless
 (docs/DISTRIBUTION.md, "Image signatures"); the check accepts only a
 signature made by `novasentinel-software/health-tracker`'s `release.yml`
